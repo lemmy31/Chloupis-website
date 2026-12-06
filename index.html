@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giorgos Chloupis</title>
+<meta name="description" content="Giorgos Chloupis, architect and visual artist in Athens. Architectural visualization in Blender and Cycles: villas in Lefkada, houses in Athens, interiors, and night renders.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Commissioner:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ------------------------------------------------------------------
+   Tokens. The page is one visual world: a single day of Attic light.
+   --bg / --ink / --mute are rewritten every frame by the sun.
+   ------------------------------------------------------------------ */
+:root{
+  --bg:#d8dde3;            /* dawn haze, blue-grey */
+  --ink:#14161b;
+  --mute:#5b6370;
+  --line:rgba(20,22,27,.16);
+  --sun:#ffb03b;
+  --sun-deep:#ff8a2a;
+  --sx:-18px; --sy:22px;   /* shadow offset, opposite the sun */
+  --display:"Cormorant Garamond","Cormorant",Georgia,"Times New Roman",serif;
+  --body:"Commissioner","Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+  --rail:212px;
+  --gutter:clamp(20px,4vw,64px);
+  --measure:62ch;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:auto;-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--body);font-weight:300;font-size:clamp(16px,1.05vw,19px);line-height:1.55;
+  overflow-x:hidden;transition:none;
+}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid var(--sun);outline-offset:4px}
+img{display:block;max-width:100%;height:auto}
+::selection{background:var(--sun);color:#1a1207}
+
+/* Sky: a fixed canvas behind everything. The sun lives here. */
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+/* Rail: the sheet's title block. */
+#rail{
+  position:fixed;left:0;top:0;bottom:0;width:var(--rail);z-index:5;
+  padding:28px 0 28px 28px;display:flex;flex-direction:column;justify-content:space-between;
+  font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--mute);pointer-events:none;
+}
+#rail a,#rail .hud{pointer-events:auto}
+#rail .mark{font-family:var(--display);font-size:26px;font-weight:400;color:var(--ink);letter-spacing:.02em;line-height:1}
+#rail .mark small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:8px}
+.hud{display:grid;gap:6px;font-variant-numeric:tabular-nums}
+.hud .row{display:flex;justify-content:space-between;width:150px;border-top:1px solid var(--line);padding-top:6px}
+.hud .row b{font-weight:500;color:var(--ink)}
+.hud svg{width:150px;height:56px;display:block;overflow:visible;margin-top:4px}
+.hud .arc{fill:none;stroke:var(--line);stroke-width:1}
+.hud .hz{stroke:var(--line);stroke-width:1}
+.hud .dot{fill:var(--sun)}
+.idx{display:grid;gap:4px}
+.idx a{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:3px 0;color:var(--mute);border-left:1px solid transparent;transition:color .3s}
+.idx a.on{color:var(--ink)}
+.idx a.on span:first-child{color:var(--sun)}
+.idx a:hover{color:var(--ink)}
+
+/* Page column */
+main{position:relative;z-index:1}
+.sheet{padding-left:calc(var(--rail) + var(--gutter));padding-right:var(--gutter)}
+.chapter{position:relative;padding-block:clamp(72px,12vh,150px)}
+.chapter-head{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:baseline;margin-bottom:clamp(28px,5vh,56px)}
+.chapter-head .t{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chapter-head h2{font-family:var(--display);font-weight:300;font-size:clamp(34px,4.6vw,72px);line-height:1;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.chapter-head h2 em{font-style:italic;font-weight:300}
+.lede{max-width:var(--measure);font-size:clamp(17px,1.25vw,21px);line-height:1.5;margin:0 0 18px}
+.small{font-size:14px;color:var(--mute)}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--mute);font-variant-numeric:tabular-nums}
+hr.rule{border:0;border-top:1px solid var(--line);margin:0}
+
+/* Frames: every render is a print pinned to the sheet, casting a shadow from the page's sun. */
+.frame{position:relative;overflow:hidden;background:#0d0d10;box-shadow:var(--sx) var(--sy) 48px -18px rgba(10,8,20,.45)}
+.frame img{width:100%;height:100%;object-fit:cover;transform:scale(1.12);transform-origin:50% 50%;will-change:transform}
+.cap{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;margin-top:12px;font-size:14px;line-height:1.45}
+.cap .n{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;white-space:nowrap}
+.cap p{margin:0;max-width:52ch}
+
+/* ---------------- Hero ---------------- */
+.hero{min-height:94vh;display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,4vw,64px);align-items:end;padding-block:clamp(32px,6vh,72px) clamp(28px,5vh,56px)}
+.hero .text{position:relative;z-index:2;will-change:transform,opacity}
+.hero .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:0 0 clamp(20px,4vh,40px)}
+.hero .eyebrow b{color:var(--ink);font-weight:500}
+.hero h1{font-family:var(--display);font-weight:300;font-size:clamp(58px,10.4vw,176px);line-height:.9;letter-spacing:-.025em;margin:0 0 20px}
+.hero h1 span{display:block}
+.hero h1 .gr{font-family:var(--body);font-weight:300;font-size:clamp(14px,1.1vw,18px);letter-spacing:.22em;text-transform:uppercase;color:var(--mute);margin-top:22px;line-height:1.4}
+.hero .lede{margin-top:clamp(18px,3vh,32px);max-width:42ch}
+.hero .cue{display:flex;align-items:center;gap:14px;margin-top:clamp(24px,4vh,44px);font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.hero .cue i{display:block;width:64px;height:1px;background:var(--line);position:relative}
+.hero .cue i::after{content:"";position:absolute;left:0;top:-3px;width:7px;height:7px;border-radius:50%;background:var(--sun);animation:cue 2.8s ease-in-out infinite}
+@keyframes cue{0%{left:0}60%{left:57px}100%{left:57px;opacity:0}}
+.hero .art{position:relative;will-change:transform}
+.hero .art .frame{aspect-ratio:1920/1410}
+.hero .art .tag{position:absolute;left:-10px;bottom:22px;transform:rotate(-90deg);transform-origin:left bottom;font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+
+/* ---------------- Statement (word reveal) ---------------- */
+.statement{padding-block:clamp(90px,16vh,200px)}
+.words{font-family:var(--display);font-weight:300;font-size:clamp(30px,4.1vw,64px);line-height:1.12;letter-spacing:-.01em;max-width:24ch;margin:0}
+.words .w{opacity:.16;transition:opacity .25s linear}
+.words .w.lit{opacity:1}
+.words em{font-style:italic}
+.statement .meta{margin-top:clamp(28px,5vh,56px);display:flex;flex-wrap:wrap;gap:12px 40px}
+
+/* ---------------- Pinned sequence ---------------- */
+.pin{position:relative}
+.pin .stage{position:sticky;top:0;height:100vh;overflow:hidden}
+.lefkada{height:680vh}
+.lefkada .stage{background:transparent}
+.resolve{position:absolute;inset:0;overflow:hidden;will-change:filter,opacity}
+.resolve img{width:100%;height:100%;object-fit:cover;filter:blur(18px) saturate(.6) contrast(1.15);will-change:filter;transform:scale(1.08)}
+.resolve .noise{position:absolute;inset:0;background-repeat:repeat;background-size:220px 220px;mix-blend-mode:overlay;opacity:1;will-change:opacity}
+.resolve .veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,6,9,.05),rgba(6,6,9,.55) 100%)}
+.samples{position:absolute;left:calc(var(--rail) + var(--gutter));bottom:clamp(28px,6vh,64px);color:#f4efe6;z-index:3;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.samples .num{font-family:var(--display);font-weight:300;font-size:clamp(64px,11vw,180px);line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.samples .num small{font-size:.32em;letter-spacing:0;margin-left:.15em;opacity:.7}
+.samples .l{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.85;margin-bottom:10px}
+.samples .spec{font-family:var(--mono);font-size:12px;opacity:.85;margin-top:12px;line-height:1.7}
+.samples .bar{width:min(46vw,520px);height:1px;background:rgba(255,255,255,.25);margin-top:16px;position:relative}
+.samples .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--sun);width:0}
+.strip-wrap{position:absolute;inset:0;z-index:2;opacity:0;pointer-events:none;will-change:opacity}
+.strip-wrap.live{pointer-events:auto}
+.strip{position:absolute;left:0;top:0;height:100vh;display:flex;align-items:center;gap:clamp(40px,5vw,96px);padding:0 calc(var(--rail) + var(--gutter));will-change:transform}
+.panel{flex:0 0 auto;display:grid;gap:14px;width:min(56vw,860px)}
+.panel .frame{width:100%;box-shadow:var(--sx) var(--sy) 60px -20px rgba(6,4,12,.55)}
+.panel.tall{width:min(34vw,520px)}
+.panel .cap{color:var(--ink)}
+.panel.intro{width:min(34vw,480px);align-self:center}
+.panel.intro h2{font-family:var(--display);font-weight:300;font-size:clamp(40px,6vw,96px);line-height:.92;margin:0 0 18px;letter-spacing:-.02em}
+.panel.intro p{max-width:34ch;margin:0 0 12px}
+.panel.end{width:min(40vw,560px)}
+.panel.end .stat{display:grid;grid-template-columns:1fr 1fr;gap:26px 32px}
+.panel.end .stat div{border-top:1px solid var(--line);padding-top:12px}
+.panel.end .stat b{display:block;font-family:var(--display);font-weight:300;font-size:clamp(40px,4.4vw,72px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.panel.end .stat span{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.strip-progress{position:absolute;left:calc(var(--rail) + var(--gutter));right:var(--gutter);bottom:28px;height:1px;background:var(--line);z-index:3}
+.strip-progress i{position:absolute;left:0;top:-1px;height:3px;width:0;background:var(--sun)}
+
+/* ---------------- Athens grid ---------------- */
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(20px,3vw,48px) clamp(16px,2.4vw,40px);align-items:start}
+.g-a{grid-column:1/8}.g-b{grid-column:8/13;margin-top:18vh}
+.g-c{grid-column:2/7;margin-top:-6vh}.g-d{grid-column:7/13}
+.g-e{grid-column:1/6}.g-f{grid-column:6/13}
+.grid .frame.sq{aspect-ratio:1/1}.grid .frame.p3{aspect-ratio:1754/2216}.grid .frame.p7{aspect-ratio:1920/2716}
+.house{display:grid;gap:12px}
+.house h3{font-family:var(--display);font-weight:400;font-size:clamp(24px,2.2vw,34px);line-height:1.05;margin:0;letter-spacing:-.01em}
+.house .q{font-family:var(--display);font-style:italic;font-weight:300;font-size:clamp(19px,1.6vw,26px);line-height:1.3;margin:6px 0 0;max-width:30ch}
+.plan{position:relative;aspect-ratio:1/1}
+.plan img{position:absolute;inset:0;transform:none}
+.plan .over{position:absolute;inset:0;clip-path:inset(0 100% 0 0);will-change:clip-path}
+.plan .cut{position:absolute;top:0;bottom:0;width:1px;background:var(--sun);left:0;box-shadow:0 0 12px 1px rgba(255,176,59,.6);will-change:left}
+.plan .lbl{position:absolute;top:12px;left:12px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(10,10,14,.55);padding:5px 8px}
+
+/* ---------------- Bezesteni section cut ---------------- */
+.bez{height:280vh}
+.bez .stage{display:grid;place-items:center;padding:0 var(--gutter) 0 calc(var(--rail) + var(--gutter))}
+.bez .board{width:100%;max-width:1180px;display:grid;gap:18px}
+.bez .cutframe{position:relative;aspect-ratio:16/9;background:#fff;overflow:hidden;box-shadow:var(--sx) var(--sy) 50px -18px rgba(10,8,20,.4)}
+.bez .cutframe img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:none}
+.bez .cutframe .sec{clip-path:inset(0 100% 0 0);will-change:clip-path}
+.bez .cutframe .line{position:absolute;top:-6%;bottom:-6%;left:0;width:2px;background:var(--sun);box-shadow:0 0 14px 2px rgba(255,150,40,.55);will-change:left}
+.bez .cutframe .line b{position:absolute;top:8%;left:10px;font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#1a1207;background:var(--sun);padding:4px 7px;white-space:nowrap;font-weight:500}
+.bez-below{padding-block:clamp(24px,4vh,48px) clamp(48px,8vh,96px)}
+.bez-below .below{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2vw,32px);align-items:start}
+.bez-below .below .frame{aspect-ratio:1920/1344}
+.bez-copy{display:grid;grid-template-columns:1fr 1fr;gap:20px 48px;align-items:start;margin-bottom:12px}
+.bez-copy h2{margin:0}
+.bez-copy p{margin:0;max-width:44ch}
+
+/* ---------------- Interiors ---------------- */
+.rooms{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(20px,3vw,48px) clamp(16px,2.4vw,40px)}
+.r1{grid-column:1/6}.r2{grid-column:6/13;margin-top:14vh}
+.r3{grid-column:1/5;margin-top:-10vh}.r4{grid-column:5/9;margin-top:6vh}.r5{grid-column:9/13;margin-top:-4vh}
+.r6{grid-column:3/11;margin-top:4vh}
+.rooms .frame{box-shadow:var(--sx) var(--sy) 56px -20px rgba(4,3,10,.6)}
+.rooms .frame img{filter:brightness(.2);will-change:filter,transform}
+
+/* ---------------- Night ---------------- */
+.night-hero{position:relative;height:110vh;overflow:hidden;margin-top:6vh}
+.night-hero .bg{position:absolute;inset:-12% 0;will-change:transform}
+.night-hero .bg img{width:100%;height:100%;object-fit:cover;transform:none}
+.night-hero .txt{position:absolute;left:calc(var(--rail) + var(--gutter));right:var(--gutter);bottom:clamp(40px,8vh,90px);color:#f6efe4;text-shadow:0 2px 20px rgba(0,0,0,.5)}
+.night-hero .txt h2{font-family:var(--display);font-weight:300;font-size:clamp(48px,8vw,140px);line-height:.9;letter-spacing:-.02em;margin:0 0 14px}
+.night-hero .txt p{max-width:44ch;margin:0;font-size:clamp(16px,1.2vw,20px)}
+.night-hero .txt .n{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.8;margin-bottom:12px}
+.dark{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(20px,3vw,48px) clamp(16px,2.4vw,40px);padding-top:clamp(56px,10vh,120px)}
+.d1{grid-column:1/5;aspect-ratio:1080/1920}.d2{grid-column:5/13;aspect-ratio:1920/1059;margin-top:22vh}
+.d3{grid-column:2/7;aspect-ratio:1/1;margin-top:-6vh}.d4{grid-column:7/13;aspect-ratio:16/9;margin-top:10vh}
+.d5{grid-column:1/5;aspect-ratio:1/1;margin-top:2vh}.d6{grid-column:5/9;aspect-ratio:1/1;margin-top:12vh}.d7{grid-column:9/13;aspect-ratio:16/9;margin-top:-2vh}
+.dark .cell{display:grid;gap:12px}
+.dark .frame{box-shadow:0 0 0 1px rgba(255,255,255,.06),var(--sx) var(--sy) 70px -24px rgba(0,0,0,.9)}
+.dark .frame img{filter:brightness(.1);will-change:filter,transform}
+.dark .cap{color:var(--ink)}
+
+/* ---------------- Method ---------------- */
+.method{display:grid;grid-template-columns:1fr 1.2fr;gap:clamp(28px,5vw,96px);align-items:start}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:18px 0;border-top:1px solid var(--line);counter-increment:s}
+.steps li::before{content:"0" counter(s);font-family:var(--mono);font-size:12px;color:var(--mute);padding-top:4px;font-variant-numeric:tabular-nums}
+.steps li b{display:block;font-weight:500;margin-bottom:2px}
+.steps li p{margin:0;color:var(--mute);max-width:50ch;grid-column:2}
+.rig{border-top:1px solid var(--line);padding-top:14px;margin-top:0}
+.rig dl{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;margin:0;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+.rig dt{color:var(--mute);letter-spacing:.06em;text-transform:uppercase;font-size:10px;padding-top:2px}
+.rig dd{margin:0}
+.tools{overflow:hidden;white-space:nowrap;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;margin-block:clamp(48px,8vh,96px) 0;font-family:var(--display);font-size:clamp(28px,3.4vw,56px);font-weight:300;letter-spacing:-.01em;line-height:1}
+.tools .track{display:inline-block;will-change:transform}
+.tools .track span{padding:0 .55em}
+.tools .track i{font-style:normal;color:var(--sun)}
+
+/* ---------------- Contact ---------------- */
+.contact{min-height:88vh;display:grid;align-content:center;padding-block:clamp(72px,12vh,160px)}
+.contact .words{max-width:14ch;font-size:clamp(44px,8vw,150px);line-height:.95;letter-spacing:-.025em}
+.contact .avail{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:clamp(24px,4vh,48px)}
+.contact .avail i{width:8px;height:8px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 4px rgba(255,176,59,.18)}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:clamp(28px,5vh,60px)}
+.links a{display:inline-flex;align-items:center;gap:10px;padding:14px 20px;border:1px solid var(--ink);font-family:var(--body);font-weight:500;font-size:14px;letter-spacing:.02em;transition:background .25s,color .25s}
+.links a:hover{background:var(--ink);color:var(--bg)}
+.links a.primary{background:var(--ink);color:var(--bg)}
+.links a.primary:hover{background:var(--sun);border-color:var(--sun);color:#1a1207}
+.links svg{width:16px;height:16px;fill:currentColor}
+footer{padding-block:28px 40px;display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between;border-top:1px solid var(--line);font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--mute)}
+footer a:hover{color:var(--ink)}
+
+/* ---------------- Responsive ---------------- */
+@media (max-width:1100px){:root{--rail:0px}#rail{display:none}.samples,.strip,.strip-progress,.night-hero .txt{left:var(--gutter)}.bez .stage{padding-left:var(--gutter)}}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;min-height:0;align-items:start}
+  .hero .art{order:-1;margin-left:calc(var(--gutter) * -1);margin-right:calc(var(--gutter) * -1)}
+  .hero .art .tag{display:none}
+  .hero h1{font-size:clamp(52px,15vw,120px)}
+  .lefkada{height:auto}
+  .lefkada .stage{position:relative;height:auto;overflow:visible}
+  .resolve{position:relative;height:78vh}
+  .samples{left:var(--gutter);bottom:24px}
+  .strip-wrap{position:relative;inset:auto;opacity:1;pointer-events:auto;margin-top:24px}
+  .strip{position:relative;left:auto;height:auto;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--gutter) 24px;gap:20px;-webkit-overflow-scrolling:touch;transform:none!important}
+  .panel,.panel.tall,.panel.intro,.panel.end{width:82vw;scroll-snap-align:start}
+  .strip-progress{display:none}
+  .grid,.rooms,.dark{grid-template-columns:1fr 1fr}
+  .g-a,.g-b,.g-c,.g-d,.g-e,.g-f,.r1,.r2,.r3,.r4,.r5,.r6,.d1,.d2,.d3,.d4,.d5,.d6,.d7{grid-column:auto;margin-top:0}
+  .g-a,.g-d,.g-f,.r2,.r6,.d2,.d4{grid-column:1/-1}
+  .bez{height:auto}.bez .stage{position:relative;height:auto;padding-block:0}
+  .bez-copy,.bez-below .below,.method{grid-template-columns:1fr}
+  .night-hero{height:80vh}
+}
+@media (max-width:560px){
+  .grid,.rooms,.dark{grid-template-columns:1fr}
+  .chapter-head{grid-template-columns:1fr;gap:8px}
+  .panel,.panel.tall,.panel.intro,.panel.end{width:88vw}
+  .cap{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .frame img{transform:none!important}
+  .rooms .frame img,.dark .frame img{filter:none!important}
+  .resolve img{filter:none!important;transform:none!important}
+  .resolve .noise{opacity:0!important}
+  .words .w{opacity:1!important}
+  .hero .cue i::after{animation:none}
+  .lefkada{height:auto}.lefkada .stage{position:relative;height:auto;overflow:visible}
+  .resolve{position:relative;height:70vh}
+  .strip-wrap{position:relative;inset:auto;opacity:1!important;pointer-events:auto;margin-top:24px}
+  .strip{position:relative;left:auto;height:auto;overflow-x:auto;padding:0 var(--gutter) 24px;gap:20px;transform:none!important}
+  .strip-progress{display:none}
+  .bez{height:auto}.bez .stage{position:relative;height:auto}
+  .bez .cutframe .sec{clip-path:inset(0 50% 0 0)!important}.bez .cutframe .line{left:50%!important}
+  .plan .over{clip-path:inset(0 0 0 0)!important}.plan .cut{display:none}
+  .night-hero .bg{transform:none!important}
+  .tools .track{transform:none!important}
+}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<aside id="rail" aria-label="Sheet index">
+  <div>
+    <div class="mark">GC<small>Athens, GR</small></div>
+    <div class="hud" style="margin-top:34px" aria-live="off">
+      <div class="row"><span>SUN</span><b id="hud-time">05:54</b></div>
+      <div class="row"><span>ALT</span><b id="hud-alt">−1.0°</b></div>
+      <div class="row"><span>AZ</span><b id="hud-az">070°</b></div>
+      <svg viewBox="0 0 150 56" aria-hidden="true">
+        <path class="arc" d="M6 50 A69 69 0 0 1 144 50"/>
+        <line class="hz" x1="0" y1="50" x2="150" y2="50"/>
+        <circle id="hud-dot" class="dot" cx="6" cy="50" r="3.5"/>
+      </svg>
+    </div>
+  </div>
+  <nav class="idx" id="idx">
+    <a href="#top" data-ch="top"><span>05:54</span><span>Dawn</span></a>
+    <a href="#lefkada" data-ch="lefkada"><span>13:00</span><span>Lefkada</span></a>
+    <a href="#athens" data-ch="athens"><span>16:30</span><span>Athens</span></a>
+    <a href="#bezesteni" data-ch="bezesteni"><span>18:40</span><span>Bezesteni</span></a>
+    <a href="#rooms" data-ch="rooms"><span>19:50</span><span>Interiors</span></a>
+    <a href="#night" data-ch="night"><span>23:10</span><span>After hours</span></a>
+    <a href="#method" data-ch="method"><span>03:30</span><span>Method</span></a>
+    <a href="#contact" data-ch="contact"><span>06:08</span><span>Contact</span></a>
+  </nav>
+</aside>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="sheet hero" id="hero">
+    <div class="text" id="hero-text">
+      <p class="eyebrow"><b>Architect</b> &amp; visual artist &nbsp;·&nbsp; Athens, Greece</p>
+      <h1><span>Giorgos</span><span>Chloupis</span><span class="gr" lang="el">Γιώργος Χλούπης</span></h1>
+      <p class="lede">Buildings drawn twice: once as an architect, once as light. Architectural visualization in Blender and Cycles for studios, developers and owners who want to stand inside a house before it exists.</p>
+      <div class="cue"><i></i><span>Scroll. The sun rises.</span></div>
+    </div>
+    <div class="art" id="hero-art">
+      <div class="frame"><img src="assets/hero-lefkada-bluehour.jpg" width="1600" height="1175" alt="A villa pool at blue hour above the sea in Sivota, Lefkada, rendered in Blender" fetchpriority="high"></div>
+      <span class="tag">Sivota, Lefkada · blue hour · Cycles</span>
+    </div>
+  </section>
+
+  <!-- ============ STATEMENT ============ -->
+  <section class="sheet statement" id="statement">
+    <p class="words" data-words>I draw every building twice. Once as an architect, in plan and section, against the plot and the law. Once as light, so a client can walk through a house <em>that is not built yet.</em></p>
+    <div class="meta mono">
+      <span>Est. Athens · freelance since 2018</span>
+      <span>Blender · Cycles · Rhino · Revit</span>
+      <span>Featured by <a href="https://www.blender3darchitect.com/architectural-visualization/summer-villas-in-lefkada-island-with-blender-cycles-profile/" target="_blank" rel="noopener" style="text-decoration:underline;text-underline-offset:3px">Blender 3D Architect</a>, 2020</span>
+    </div>
+  </section>
+
+  <!-- ============ LEFKADA: pinned, resolves like a render ============ -->
+  <section class="pin lefkada" id="lefkada" aria-label="Lefkada villas">
+    <div class="stage">
+      <div class="resolve" id="resolve">
+        <img src="assets/kastri-aerial-sea.jpg" width="1600" height="1600" alt="Aerial render of three villas on a hillside above the sea at Kastri, Lefkada" loading="lazy">
+        <div class="noise" id="noise"></div>
+        <div class="veil"></div>
+      <div class="samples" id="samples">
+        <div class="l">Kastri, Lefkada · Cycles · rendering</div>
+        <div class="num"><span id="smp">0</span><small>/ 400 samples</small></div>
+        <div class="bar"><i id="smp-bar"></i></div>
+        <div class="spec">2000 × 2000 px · CPU, 4 cores / 8 threads · 18 GB scene<br>40 min to 4 h per frame · AI denoise in the compositor</div>
+      </div>
+      </div>
+
+      <div class="strip-wrap" id="strip-wrap">
+        <div class="strip" id="strip">
+          <div class="panel intro">
+            <h2>Three villas,<br>one hill.</h2>
+            <p>A commission from an architecture studio: three villas to rent for the summer, on a rocky slope at Kastri. A sister site at Sivota followed the same season.</p>
+            <p class="small">The studio drew the buildings and much of the furniture in Rhino. Imported into Blender, many pieces had to be rebuilt for booleans, subdivision and UVs to behave.</p>
+          </div>
+          <div class="panel">
+            <div class="frame" style="aspect-ratio:1/1"><img src="assets/kastri-pool-pergola.jpg" width="1600" height="1600" alt="Infinity pool under a slatted pergola with the hill behind, Kastri" loading="lazy"></div>
+            <div class="cap"><p>The pergola’s slats were the first thing the sun had to get right. Matched to the site photos, or the right sun found for the right angle.</p><span class="n">Kastri · 01</span></div>
+          </div>
+          <div class="panel tall">
+            <div class="frame" style="aspect-ratio:1/1"><img src="assets/kastri-cabin-bushes.jpg" width="1600" height="1600" alt="A single villa half hidden by Mediterranean scrub, Kastri" loading="lazy"></div>
+            <div class="cap"><p>The bushes are mine, built from Megascans to get the Mediterranean feel. Trees from MaxTree and 3D Shaker.</p><span class="n">Kastri · 02</span></div>
+          </div>
+          <div class="panel">
+            <div class="frame" style="aspect-ratio:1/1"><img src="assets/sivota-cabins-hill.jpg" width="1600" height="1600" alt="Stone-faced villas stepping down a hill among olives, Sivota" loading="lazy"></div>
+            <div class="cap"><p>Sivota. Concrete, marble, rock, plaster, painted wood and metal, matched to the samples the studio sent.</p><span class="n">Sivota · 03</span></div>
+          </div>
+          <div class="panel tall">
+            <div class="frame" style="aspect-ratio:1800/2500"><img src="assets/kastri-aerial-vertical.jpg" width="1600" height="2222" alt="Vertical aerial of the Kastri site with the bay beyond" loading="lazy"></div>
+            <div class="cap"><p>For the bird’s-eye views I imitated the drone photos: rocks, arid scrub, then richer low planting agreed with the architect. Only the far landscape is photographed.</p><span class="n">Kastri · 04</span></div>
+          </div>
+          <div class="panel">
+            <div class="frame" style="aspect-ratio:1920/1782"><img src="assets/kastri-pool-night.jpg" width="1600" height="1485" alt="The villa pool at dusk with warm interior light, Kastri" loading="lazy"></div>
+            <div class="cap"><p>Dusk from an HDRI, rotated and lifted on Z. The sunken gardens and entrances take an area light at blackbody temperature.</p><span class="n">Kastri · 05</span></div>
+          </div>
+          <div class="panel">
+            <div class="frame" style="aspect-ratio:1920/1357"><img src="assets/sivota-pergola.jpg" width="1600" height="1131" alt="Covered terrace looking through the pergola to the sea, Sivota" loading="lazy"></div>
+            <div class="cap"><p>Colour balanced in the Blender compositor, finished in Photoshop.</p><span class="n">Sivota · 06</span></div>
+          </div>
+          <div class="panel end">
+            <div class="stat">
+              <div><b>2</b><span>sites</span></div>
+              <div><b>20</b><span>renders delivered</span></div>
+              <div><b>2 <small style="font-size:.5em">mo</small></b><span>alongside design changes</span></div>
+              <div><b>15 <small style="font-size:.5em">d</small></b><span>for the second site</span></div>
+            </div>
+            <p class="small" style="margin:18px 0 0">Featured as a project profile on Blender 3D Architect, November 2020.</p>
+          </div>
+        </div>
+        <div class="strip-progress"><i id="strip-bar"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ATHENS ============ -->
+  <section class="sheet chapter" id="athens">
+    <div class="chapter-head"><span class="t">16:30 · Attica</span><h2>Athens, on <em>the ground</em></h2></div>
+    <p class="lede">Houses on narrow plots, under a hot sun and a thick rulebook. Most of these were designed as well as rendered.</p>
+    <div class="grid" style="margin-top:clamp(28px,5vh,56px)">
+      <div class="g-a house">
+        <div class="frame sq" data-dezoom><img src="assets/politeia-front.jpg" width="1600" height="1600" alt="White two-storey house with a planted roof terrace under a blue sky, Politeia, Athens" loading="lazy"></div>
+        <h3>Politeia House</h3>
+        <p class="q">Hot sun and a suburb residence. Only Blender used.</p>
+      </div>
+      <div class="g-b house">
+        <div class="frame p3" data-dezoom><img src="assets/politeia-aerial.jpg" width="1600" height="2021" alt="Aerial view of Politeia House with pool and garden" loading="lazy"></div>
+        <div class="cap"><p>The roof garden seen from above, the way the neighbours will see it.</p><span class="n">Politeia · plan view</span></div>
+      </div>
+
+      <div class="g-c house">
+        <div class="frame sq" data-dezoom><img src="assets/suburbs-cantilever.jpg" width="1600" height="1600" alt="A concrete house cantilevered over a hillside road in the suburbs of Athens" loading="lazy"></div>
+        <h3>Private residence, Athens suburbs</h3>
+        <p class="q">A house that leans out over the road, the way the hill does.</p>
+      </div>
+      <div class="g-d house">
+        <div class="frame sq" data-dezoom><img src="assets/duplex-courtyard.jpg" width="1600" height="1600" alt="Two duplex apartments around a sunlit courtyard with a fire pit" loading="lazy"></div>
+        <h3>Two duplex apartments</h3>
+        <p class="q">It’s always sunny here. Vivid mornings drinking coffee, relaxing evenings reading a book in an ever-changing garden.</p>
+      </div>
+
+      <div class="g-e house">
+        <div class="plan frame" data-plan>
+          <img src="assets/apartments-plan.jpg" width="1600" height="1600" alt="Floor plan of a narrow five-apartment building with garden and pool" loading="lazy">
+          <div class="over"><img src="assets/apartments-axon.jpg" width="1600" height="1600" alt="Axonometric render of the same five-apartment building" loading="lazy"></div>
+          <div class="cut"></div>
+          <span class="lbl">plan → model</span>
+        </div>
+        <div class="cap"><p>Scroll the plan into the model.</p><span class="n">5 apartments · 65 m² each</span></div>
+      </div>
+      <div class="g-f house">
+        <div class="frame sq" data-dezoom><img src="assets/apartments-pool.jpg" width="1600" height="1600" alt="Five-apartment building with balconies over a small pool garden" loading="lazy"></div>
+        <h3>Five-apartment complex</h3>
+        <p class="q">A very narrow plot and many Greek building-law restrictions: five apartments with similar layouts and a vivid garden.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BEZESTENI: scroll moves the section plane ============ -->
+  <section class="pin bez" id="bezesteni" aria-label="Bezesteni project">
+    <div class="stage">
+      <div class="board">
+        <div class="bez-copy">
+          <div class="chapter-head" style="margin:0"><span class="t">18:40 · Section A–A</span><h2>Bezesteni</h2></div>
+          <p>Adding a contemporary room to an old Turkish market building. The scroll is the section plane: drag it across the elevation and the cut appears behind it.</p>
+        </div>
+        <div class="cutframe" id="cutframe">
+          <img src="assets/bezesteni-elevation.jpg" width="1600" height="900" alt="Elevation of the stone Bezesteni market with its undulating new roof" loading="lazy">
+          <img class="sec" id="bez-sec" src="assets/bezesteni-section.jpg" width="1600" height="900" alt="Section through the same building showing the new vaulted room" loading="lazy">
+          <div class="line" id="bez-line"><b>Section A–A</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="sheet bez-below" aria-label="Bezesteni renders">
+        <div class="below">
+          <div><div class="frame" data-dezoom><img src="assets/bezesteni-roof.jpg" width="1600" height="1120" alt="The new undulating roof against the sky" loading="lazy"></div><div class="cap"><p>The new roof, a run of shallow vaults over the old stone walls.</p><span class="n">Blender · Rhino</span></div></div>
+          <div><div class="frame" data-dezoom><img src="assets/bezesteni-interior.jpg" width="1600" height="1120" alt="Interior clay render of the vaulted room with light entering from a slot" loading="lazy"></div><div class="cap"><p>Clay study of the room: a slot of daylight along the top of the wall.</p><span class="n">Clay render</span></div></div>
+        </div>
+  </section>
+
+  <!-- ============ INTERIORS ============ -->
+  <section class="sheet chapter" id="rooms">
+    <div class="chapter-head"><span class="t">19:50 · Lights on</span><h2>Indoors, <em>after six</em></h2></div>
+    <p class="lede">Personal projects and quick commissions. Each room comes on as you reach it.</p>
+    <div class="rooms" style="margin-top:clamp(28px,5vh,56px)">
+      <div class="r1"><div class="frame" style="aspect-ratio:1/1" data-expose><img src="assets/bluewall-sofa.jpg" width="1500" height="1500" alt="A white sofa against deep blue panelled walls under bare bulbs" loading="lazy"></div><div class="cap"><p>Blue wall, white sofa. A personal project of simplicity.</p><span class="n">Cycles</span></div></div>
+      <div class="r2"><div class="frame" style="aspect-ratio:1920/1528" data-expose><img src="assets/industrial-peace.jpg" width="1600" height="1273" alt="Industrial bedroom with green bedding, plants and a neon sign reading PEACE" loading="lazy"></div><div class="cap"><p>Industrial bedroom. Personal work in Blender Cycles.</p><span class="n">2020</span></div></div>
+      <div class="r3"><div class="frame" style="aspect-ratio:1920/2715" data-expose><img src="assets/sunset-restaurant.jpg" width="1600" height="2262" alt="A restaurant terrace of pale wood chairs looking out to the sea at sunset" loading="lazy"></div><div class="cap"><p>Sunset restaurant. Warm colours with a sea view.</p><span class="n">Ionian</span></div></div>
+      <div class="r4"><div class="frame" style="aspect-ratio:1500/1050" data-expose><img src="assets/flowershop-interior.jpg" width="1500" height="1050" alt="A flower shop interior crowded with potted plants on tiered shelves" loading="lazy"></div><div class="cap"><p>Flower shop. Three days, delivered on time.</p><span class="n">Commission</span></div></div>
+      <div class="r5"><div class="frame" style="aspect-ratio:900/675" data-expose><img src="assets/constellation-ceiling.jpg" width="900" height="675" alt="A bedroom ceiling painted as a night sky with constellations" loading="lazy"></div><div class="cap"><p>Kitsch-style bedroom. But what can you do?</p><span class="n">Cinema 4D · V-Ray</span></div></div>
+      <div class="r6"><div class="frame" style="aspect-ratio:1920/1358" data-expose><img src="assets/dino-interior.jpg" width="1600" height="1132" alt="A loft interior with peeling walls, a leather sofa and a white dinosaur skull on the wall" loading="lazy"></div><div class="cap"><p>Dino interior, rendered twice: once in Cycles, once in real time in Eevee.</p><span class="n">Blender 2.80 beta</span></div></div>
+    </div>
+  </section>
+
+  <!-- ============ NIGHT ============ -->
+  <section id="night" aria-label="After hours">
+    <div class="night-hero">
+      <div class="bg" id="nebula"><img src="assets/nebula.jpg" width="1600" height="900" alt="A wireframe nebula with an orange glowing core and a ringed planet silhouette" loading="lazy"></div>
+      <div class="txt">
+        <div class="n">23:10 · The machine keeps going</div>
+        <h2>After hours</h2>
+        <p>When the client work is delivered, the same tools are pointed at nothing in particular: a material, a caustic, a shape generated on a surface. This is where the architect becomes the visual artist.</p>
+      </div>
+    </div>
+    <div class="sheet dark">
+      <div class="cell d1"><div class="frame" style="height:100%" data-expose><img src="assets/discobolus.jpg" width="1080" height="1920" alt="The Discobolus statue rendered in a translucent blue material with caustics" loading="lazy"></div><div class="cap"><p>Disperted Discobolus. A new material with caustics; model from Scan the World.</p><span class="n">2020</span></div></div>
+      <div class="cell d2"><div class="frame" style="height:100%" data-expose><img src="assets/astronaut.jpg" width="1600" height="882" alt="A gold-suited astronaut whose visor reflects a spiral galaxy" loading="lazy"></div><div class="cap"><p>Astronaut, for Fabio Palvelli’s competition. Model by Domenico D’Alisa.</p><span class="n">Blender · Photoshop</span></div></div>
+      <div class="cell d3"><div class="frame" style="height:100%" data-expose><img src="assets/neo-gothic.jpg" width="1600" height="1600" alt="A sphere covered in a computer-generated lattice of pink and teal" loading="lazy"></div><div class="cap"><p>Neo Gothic. Computer-generated shapes on a surface.</p><span class="n">Concept</span></div></div>
+      <div class="cell d4"><div class="frame" style="height:100%" data-expose><img src="assets/lighting.jpg" width="1600" height="900" alt="An orange lightning-like crack of light across a teal wireframe surface" loading="lazy"></div><div class="cap"><p>Lighting.</p><span class="n">2019</span></div></div>
+      <div class="cell d5"><div class="frame" style="height:100%" data-expose><img src="assets/smoky-mushroom.jpg" width="1600" height="1600" alt="A mushroom shape made of coloured smoke on black" loading="lazy"></div><div class="cap"><p>Smoky mushroom.</p><span class="n">Volumes</span></div></div>
+      <div class="cell d6"><div class="frame" style="height:100%" data-expose><img src="assets/eevee-hexagon.jpg" width="1600" height="1600" alt="A hexagonal box lit by four bulbs with volumetric haze, rendered in Eevee" loading="lazy"></div><div class="cap"><p>Real-time volumetrics in Eevee.</p><span class="n">Eevee</span></div></div>
+      <div class="cell d7"><div class="frame" style="height:100%" data-expose><img src="assets/loose.jpg" width="1600" height="900" alt="The word loose in blue liquid letters on pink rings" loading="lazy"></div><div class="cap"><p>loose.</p><span class="n">Illustration</span></div></div>
+    </div>
+  </section>
+
+  <!-- ============ METHOD ============ -->
+  <section class="sheet chapter" id="method">
+    <div class="chapter-head"><span class="t">03:30 · Still rendering</span><h2>How a render <em>gets made</em></h2></div>
+    <div class="method">
+      <div>
+        <p class="lede">The order matters. Every step is the same one the Lefkada villas went through, in Giorgos’s own account.</p>
+        <div class="rig">
+          <dl>
+            <dt>Model</dt><dd>Rhino from the studio, rebuilt in Blender where needed</dd>
+            <dt>Render</dt><dd>Cycles, 400 samples, AI denoise; Eevee for real time</dd>
+            <dt>Scene</dt><dd>18 GB, CPU render, 40 min to 4 h per frame</dd>
+            <dt>Rig</dt><dd>i7-6700K · 32 GB RAM · GTX 1070 for tests</dd>
+            <dt>Also</dt><dd>Revit · AutoCAD · SketchUp · Unreal · Cinema 4D · V-Ray</dd>
+          </dl>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><b>Take the studio’s model in.</b><p>Import from Rhino. Remodel whatever breaks so booleans, subdivision and UV mapping work.</p></li>
+        <li><b>Build the site from the drone photos.</b><p>Rocks and arid scrub first, then the richer low planting agreed with the architect. Grass and rocks from Megascans; the bushes made by hand.</p></li>
+        <li><b>Find the sun.</b><p>Match the sun to the site photographs, or find the right sun for the angle that gives the composition its contrast.</p></li>
+        <li><b>Match the materials.</b><p>Concrete, marble, rock, plaster, painted wood, metal, all against the physical samples and photos the studio provides.</p></li>
+        <li><b>Keep the lighting simple.</b><p>An HDRI, rotated and moved on Z. Area lights at blackbody temperature for sunken gardens and underground entrances.</p></li>
+        <li><b>Balance and deliver.</b><p>Colour in the Blender compositor, finished in Photoshop. Only the far background landscape is a photograph.</p></li>
+      </ol>
+    </div>
+    <div class="tools" aria-hidden="true"><div class="track" id="tools-track"></div></div>
+  </section>
+
+  <!-- ============ CONTACT ============ -->
+  <section class="sheet contact" id="contact">
+    <div class="avail"><i></i><span>06:08 · Available for freelance</span></div>
+    <p class="words" data-words><em>Always</em> overcome yourself.</p>
+    <p class="lede" style="margin-top:clamp(20px,3vh,36px)">His own motto, and a fair description of the work. If you have a building that needs to be seen before it is built, or a room that needs its light found, get in touch.</p>
+    <div class="links">
+      <a class="primary" href="https://www.linkedin.com/in/george-chloupis-63959021/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.2 8h4.6v14H.2V8zm7.6 0h4.4v1.9h.1c.6-1.1 2.1-2.3 4.3-2.3 4.6 0 5.4 3 5.4 6.9V22h-4.6v-6.7c0-1.6 0-3.7-2.3-3.7s-2.6 1.8-2.6 3.6V22H7.8V8z"/></svg>Message on LinkedIn</a>
+      <a href="https://www.artstation.com/georgechloupis" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M0 17.7l2 3.5c.4.7 1.2 1.2 2.1 1.2h13.6l-2.7-4.7H0zm24 0c0-.5-.1-.9-.4-1.3L15.6 2.7c-.4-.7-1.2-1.2-2.1-1.2H9.3l12.3 21.3 2-3.5c.3-.6.4-.8.4-1.6zM8 6.2L2.9 15h10.2L8 6.2z"/></svg>Portfolio on ArtStation</a>
+    </div>
+    <footer>
+      <span>Giorgos Chloupis · Architect &amp; visual artist · Athens</span>
+      <span>All renders © George Chloupis</span>
+      <a href="#top">Back to dawn ↑</a>
+    </footer>
+  </section>
+</main>
+
+<script>
+(function(){
+  'use strict';
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = s => document.querySelector(s);
+  const clamp = (v,a,b)=>v<a?a:v>b?b:v;
+  const lerp = (a,b,t)=>a+(b-a)*t;
+  const easeOut = p=>1-Math.pow(1-p,3);
+  const smooth = p=>p*p*(3-2*p);
+
+  /* ------------------------------------------------------------
+     The day. Keyframes over page progress P ∈ [0,1].
+     hour: time of day. alt: sun altitude in degrees. az: azimuth.
+     ------------------------------------------------------------ */
+  const DAY = [
+    {p:0.00, hour:5.9,  alt:-1,  az:70,  bg:[216,221,227], ink:[20,22,27],   mute:[91,99,112]},
+    {p:0.06, hour:7.5,  alt:14,  az:88,  bg:[226,228,226], ink:[20,21,24],   mute:[92,96,102]},
+    {p:0.18, hour:11.0, alt:52,  az:140, bg:[239,237,230], ink:[19,19,19],   mute:[98,96,90]},
+    {p:0.30, hour:13.0, alt:64,  az:180, bg:[241,239,232], ink:[19,19,19],   mute:[98,96,90]},
+    {p:0.46, hour:16.3, alt:40,  az:238, bg:[236,231,222], ink:[22,20,18],   mute:[104,98,90]},
+    {p:0.56, hour:18.4, alt:16,  az:268, bg:[214,196,186], ink:[30,24,26],   mute:[112,96,98]},
+    {p:0.62, hour:19.8, alt:1,   az:286, bg:[92,72,92],    ink:[241,234,224],mute:[190,176,188]},
+    {p:0.68, hour:21.5, alt:-12, az:300, bg:[28,24,36],    ink:[236,230,220],mute:[150,146,160]},
+    {p:0.80, hour:23.2, alt:-28, az:330, bg:[11,11,18],    ink:[233,229,221],mute:[139,138,153]},
+    {p:0.90, hour:3.5,  alt:-28, az:40,  bg:[12,12,20],    ink:[233,229,221],mute:[139,138,153]},
+    {p:0.955,hour:5.4,  alt:-6,  az:62,  bg:[88,84,104],   ink:[238,234,226],mute:[178,172,186]},
+    {p:1.00, hour:6.1,  alt:2,   az:72,  bg:[216,221,227], ink:[20,22,27],   mute:[91,99,112]},
+  ];
+  function dayAt(P){
+    let i=0; while(i<DAY.length-2 && P>DAY[i+1].p) i++;
+    const a=DAY[i], b=DAY[i+1], t=smooth(clamp((P-a.p)/(b.p-a.p),0,1));
+    const mix=(k)=>[0,1,2].map(j=>Math.round(lerp(a[k][j],b[k][j],t)));
+    return {hour:lerp(a.hour,b.hour,t), alt:lerp(a.alt,b.alt,t), az:lerp(a.az,b.az,t), bg:mix('bg'), ink:mix('ink'), mute:mix('mute')};
+  }
+
+  /* ------------------------------------------------------------
+     Sky canvas
+     ------------------------------------------------------------ */
+  const sky = $('#sky'), ctx = sky.getContext('2d');
+  let W=0,H=0;
+  function sizeSky(){ W=sky.width=innerWidth; H=sky.height=innerHeight; }
+  function drawSky(d, bg){
+    ctx.clearRect(0,0,W,H);
+    const horizon = H*0.74;
+    const x = lerp(W>1100?W*0.19:W*0.08, W*0.94, clamp((d.az-70)/220,0,1));
+    const y = horizon - (d.alt/66)*(horizon-H*0.08);
+    const r = Math.max(22, Math.min(W,H)*0.045);
+    // horizon glow when the sun is near it
+    const near = 1-clamp(Math.abs(d.alt)/16,0,1);
+    if(near>0){
+      const g=ctx.createLinearGradient(0,horizon-H*0.35,0,horizon+H*0.12);
+      g.addColorStop(0,'rgba(255,150,60,0)'); g.addColorStop(0.75,'rgba(255,140,50,'+(0.22*near)+')'); g.addColorStop(1,'rgba(255,120,60,0)');
+      ctx.fillStyle=g; ctx.fillRect(0,horizon-H*0.35,W,H*0.47);
+    }
+    if(d.alt>-9){
+      const vis = clamp((d.alt+9)/9,0,1);
+      // wide ambient glow
+      const g2=ctx.createRadialGradient(x,y,0,x,y,r*9);
+      g2.addColorStop(0,'rgba(255,176,59,'+(0.30*vis)+')'); g2.addColorStop(0.4,'rgba(255,176,59,'+(0.08*vis)+')'); g2.addColorStop(1,'rgba(255,176,59,0)');
+      ctx.fillStyle=g2; ctx.fillRect(x-r*9,y-r*9,r*18,r*18);
+      // disc, clipped at the horizon
+      ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,horizon); ctx.clip();
+      const g3=ctx.createRadialGradient(x-r*0.25,y-r*0.25,r*0.1,x,y,r);
+      g3.addColorStop(0,'#ffe0a3'); g3.addColorStop(0.6,'#ffb03b'); g3.addColorStop(1,'#ff8a2a');
+      ctx.fillStyle=g3; ctx.globalAlpha=vis; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+      ctx.restore(); ctx.globalAlpha=1;
+    }
+    // faint horizon line, ink-tinted
+    ctx.strokeStyle='rgba('+(255-bg[0])+','+(255-bg[1])+','+(255-bg[2])+',0.08)';
+    ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,horizon+.5); ctx.lineTo(W,horizon+.5); ctx.stroke();
+    return {x,y};
+  }
+
+  /* ------------------------------------------------------------
+     Scrub registry. Rects are measured on layout changes, not per frame.
+     ------------------------------------------------------------ */
+  const root=document.documentElement;
+  const items=[];
+  function reg(el,fn,extra){ if(el) items.push(Object.assign({el,fn,top:0,h:0},extra||{})); }
+  function measure(){
+    const sy=scrollY;
+    for(const it of items){ const r=it.el.getBoundingClientRect(); it.top=r.top+sy; it.h=r.height; }
+    docH = document.documentElement.scrollHeight;
+  }
+  let docH=1, vh=innerHeight;
+
+  // element progress: 0 when its top hits `from`·vh from the top, 1 at `to`
+  const eprog=(it,sy,from,to)=>clamp((from*vh-(it.top-sy))/((from-to)*vh),0,1);
+  // pinned progress
+  const pprog=(it,sy)=>clamp((sy-it.top)/(it.h-vh),0,1);
+
+  // De-zoom into frame
+  document.querySelectorAll('[data-dezoom]').forEach(el=>{
+    const img=el.querySelector('img');
+    reg(el,(it,sy)=>{ const p=easeOut(eprog(it,sy,1.0,0.35)); img.style.transform='scale('+(1.12-0.12*p)+')'; });
+  });
+  // Exposure: the light comes on as the room reaches you
+  document.querySelectorAll('[data-expose]').forEach(el=>{
+    const img=el.querySelector('img'); const dark=el.closest('.dark')?0.1:0.2;
+    reg(el,(it,sy)=>{ const p=easeOut(eprog(it,sy,0.95,0.45)); img.style.filter='brightness('+lerp(dark,1,p).toFixed(3)+')'; img.style.transform='scale('+(1.10-0.10*p)+')'; });
+  });
+  // Word reveal
+  document.querySelectorAll('[data-words]').forEach(el=>{
+    const walk=(node)=>{ Array.from(node.childNodes).forEach(n=>{ if(n.nodeType===3){ const frag=document.createDocumentFragment(); n.textContent.split(/(\s+)/).forEach(t=>{ if(!t) return; if(/^\s+$/.test(t)){frag.appendChild(document.createTextNode(t));} else {const s=document.createElement('span'); s.className='w'; s.textContent=t; frag.appendChild(s);} }); n.replaceWith(frag);} else if(n.nodeType===1) walk(n); }); };
+    walk(el);
+    const words=el.querySelectorAll('.w'), n=words.length;
+    reg(el,(it,sy)=>{ const p=eprog(it,sy,0.85,0.30); words.forEach((w,i)=>w.classList.toggle('lit', i/(n-1)<=p)); });
+  });
+  // Plan → model wipe
+  document.querySelectorAll('[data-plan]').forEach(el=>{
+    const over=el.querySelector('.over'), cut=el.querySelector('.cut');
+    reg(el,(it,sy)=>{ const p=smooth(eprog(it,sy,0.9,0.25)); over.style.clipPath='inset(0 '+((1-p)*100).toFixed(2)+'% 0 0)'; cut.style.left=(p*100).toFixed(2)+'%'; });
+  });
+
+  // Hero parallax exit
+  const heroText=$('#hero-text'), heroArt=$('#hero-art'), heroImg=heroArt.querySelector('img');
+  reg($('#hero'),(it,sy)=>{
+    const p=clamp(sy/(vh*0.9),0,1);
+    heroText.style.transform='translateY('+(sy*0.22).toFixed(1)+'px)'; heroText.style.opacity=(1-p*1.1).toFixed(3);
+    heroArt.style.transform='translateY('+(sy*0.08).toFixed(1)+'px)';
+    heroImg.style.transform='scale('+(1.12-0.12*easeOut(clamp(sy/(vh*0.6),0,1))).toFixed(4)+')';
+  });
+
+  // Lefkada: resolve, then strip
+  const mqPin=matchMedia('(min-width: 901px)');
+  const resolve=$('#resolve'), resImg=resolve.querySelector('img'), noise=$('#noise'), samples=$('#samples'), smp=$('#smp'), smpBar=$('#smp-bar');
+  const stripWrap=$('#strip-wrap'), strip=$('#strip'), stripBar=$('#strip-bar');
+  // noise texture
+  (function(){ const c=document.createElement('canvas'); c.width=c.height=220; const x=c.getContext('2d'); const id=x.createImageData(220,220); for(let i=0;i<id.data.length;i+=4){ const v=Math.random()*255|0; id.data[i]=id.data[i+1]=id.data[i+2]=v; id.data[i+3]=255; } x.putImageData(id,0,0); noise.style.backgroundImage='url('+c.toDataURL()+')'; })();
+  let stripMax=0;
+  reg($('#lefkada'),(it,sy)=>{
+    if(!mqPin.matches){ // unpinned: resolve scrubs on its own rect
+      const r=resolve.getBoundingClientRect(); const p=clamp((vh*0.9-r.top)/(vh*1.0),0,1);
+      applyResolve(p); return; }
+    const p=pprog(it,sy);
+    const pr=clamp(p/0.2,0,1);               // beat A: 0..0.2 → render resolves
+    applyResolve(pr);
+    const ps=clamp((p-0.24)/0.76,0,1);       // beats B..: strip
+    const fade=clamp((p-0.19)/0.06,0,1);
+    stripWrap.style.opacity=fade.toFixed(3); stripWrap.classList.toggle('live',fade>0.5);
+    samples.style.opacity=(1-fade).toFixed(3);
+    resolve.style.opacity=(1-fade*0.85).toFixed(3);
+    strip.style.transform='translate3d('+(-stripMax*ps).toFixed(1)+'px,0,0)';
+    stripBar.style.width=(ps*100).toFixed(2)+'%';
+  });
+  function applyResolve(p){
+    const e=easeOut(p);
+    resImg.style.filter='blur('+(18*(1-e)).toFixed(2)+'px) saturate('+(0.6+0.4*e).toFixed(3)+') contrast('+(1.15-0.15*e).toFixed(3)+')';
+    resImg.style.transform='scale('+(1.08-0.08*e).toFixed(4)+')';
+    noise.style.opacity=(1-e).toFixed(3);
+    const n=Math.round(400*e); smp.textContent=n; smpBar.style.width=(e*100).toFixed(2)+'%';
+  }
+  function measureStrip(){ stripMax=Math.max(0, strip.scrollWidth - innerWidth); }
+
+  // Bezesteni: the section plane
+  const bezSec=$('#bez-sec'), bezLine=$('#bez-line');
+  reg($('#bezesteni'),(it,sy)=>{
+    let p;
+    if(mqPin.matches){ p=pprog(it,sy); } else { const r=$('#cutframe').getBoundingClientRect(); p=clamp((vh*0.85-r.top)/(vh*0.9),0,1); }
+    const q=smooth(clamp((p-0.08)/0.84,0,1));
+    bezSec.style.clipPath='inset(0 '+((1-q)*100).toFixed(2)+'% 0 0)'; bezLine.style.left='calc('+(q*100).toFixed(2)+'% - 1px)';
+  });
+
+  // Nebula parallax
+  const nebula=$('#nebula');
+  reg($('#night').querySelector('.night-hero'),(it,sy)=>{ const r=it.top-sy; const p=clamp((vh-r)/(vh+it.h),0,1); nebula.style.transform='translateY('+((p-0.5)*it.h*0.24).toFixed(1)+'px)'; });
+
+  // Tools marquee, velocity-coupled
+  const track=$('#tools-track');
+  (function(){ const t=['Blender','Cycles','Eevee','Rhinoceros','Revit','AutoCAD','SketchUp','Unreal Engine','Cinema 4D','V-Ray','Photoshop','Megascans','HDRI Haven']; let s=''; for(let k=0;k<3;k++) t.forEach(x=>{ s+='<span>'+x+'</span><i>·</i>'; }); track.innerHTML=s; })();
+  let mx=0, vel=0, lastY=0, trackW=0;
+  function measureTrack(){ trackW=track.scrollWidth/3; }
+
+  // Rail HUD + index
+  const hudT=$('#hud-time'), hudA=$('#hud-alt'), hudZ=$('#hud-az'), hudDot=$('#hud-dot');
+  const idxLinks=Array.from(document.querySelectorAll('#idx a'));
+  const chapters=['top','lefkada','athens','bezesteni','rooms','night','method','contact'].map(id=>document.getElementById(id));
+  const fmtT=h=>{ h=((h%24)+24)%24; const hh=Math.floor(h), mm=Math.floor((h-hh)*60); return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm; };
+
+  /* ------------------------------------------------------------
+     One loop.
+     ------------------------------------------------------------ */
+  let cur={bg:[216,221,227],ink:[20,22,27],mute:[91,99,112]}; let first=true;
+  function frame(){
+    const sy=scrollY; vh=innerHeight;
+    const P=clamp(sy/Math.max(1,docH-vh),0,1);
+    const d=dayAt(P);
+    const k=(RM||first)?1:0.10;
+    ['bg','ink','mute'].forEach(key=>{ for(let j=0;j<3;j++) cur[key][j]=lerp(cur[key][j],d[key][j],k); });
+    const rgb=a=>'rgb('+a.map(Math.round).join(',')+')';
+    root.style.setProperty('--bg',rgb(cur.bg)); root.style.setProperty('--ink',rgb(cur.ink)); root.style.setProperty('--mute',rgb(cur.mute));
+    const dark=(cur.bg[0]+cur.bg[1]+cur.bg[2])/3<128;
+    root.style.setProperty('--line', dark?'rgba(240,236,228,.16)':'rgba(20,22,27,.16)');
+    const sun=drawSky(RM?{alt:52,az:150}:d, cur.bg);
+    // shadows fall away from the sun
+    const ang=Math.atan2(vh*0.6-sun.y, innerWidth*0.5-sun.x);
+    root.style.setProperty('--sx',(Math.cos(ang)*26).toFixed(1)+'px'); root.style.setProperty('--sy',(Math.max(8,Math.sin(ang)*26)).toFixed(1)+'px');
+    if(hudT){ hudT.textContent=fmtT(d.hour); hudA.textContent=(d.alt>=0?'+':'−')+Math.abs(d.alt).toFixed(1)+'°'; hudZ.textContent=('00'+Math.round(d.az)).slice(-3)+'°';
+      const a=Math.PI*(1-clamp((d.az-70)/220,0,1)); const rr=69, cx=75, cy=50; const alt=clamp(d.alt,-20,90)/90; hudDot.setAttribute('cx',(cx+Math.cos(a)*rr).toFixed(1)); hudDot.setAttribute('cy',(cy-Math.sin(a)*rr*Math.max(0.05,alt)).toFixed(1)); hudDot.style.opacity=d.alt<-6?0.25:1; }
+    // scrubs
+    if(!RM){ for(const it of items){ if(it.top-sy<vh*1.3 && it.top+it.h-sy>-vh*0.3) it.fn(it,sy); } }
+    // marquee
+    if(!RM && trackW){ vel+=((sy-lastY)-vel)*0.12; lastY=sy; mx-=0.6+Math.abs(vel)*0.25; if(mx<-trackW) mx+=trackW; if(mx>0) mx-=trackW; track.style.transform='translate3d('+mx.toFixed(1)+'px,0,0)'; }
+    // index
+    let active=0; for(let i=0;i<chapters.length;i++){ if(chapters[i] && chapters[i].getBoundingClientRect().top<=vh*0.5) active=i; }
+    idxLinks.forEach((a,i)=>a.classList.toggle('on',i===active));
+    first=false;
+    requestAnimationFrame(frame);
+  }
+
+  function relayout(){ sizeSky(); measure(); measureStrip(); measureTrack(); }
+  addEventListener('resize',relayout,{passive:true});
+  addEventListener('load',relayout);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(relayout);
+  new ResizeObserver(()=>{ measure(); measureStrip(); }).observe(document.body);
+  relayout();
+  if(RM){ // final states
+    document.querySelectorAll('[data-words] .w').forEach(w=>w.classList.add('lit'));
+    applyResolve(1); stripWrap.style.opacity=1; samples.style.opacity=0; resolve.style.opacity=0.25;
+    bezSec.style.clipPath='inset(0 50% 0 0)'; bezLine.style.left='50%';
+  }
+  requestAnimationFrame(frame);
+
+  // index links: smooth jump
+  idxLinks.forEach(a=>a.addEventListener('click',e=>{ const t=document.querySelector(a.getAttribute('href')); if(t){ e.preventDefault(); t.scrollIntoView({behavior:RM?'auto':'smooth'}); } }));
+})();
+</script>
+</body>
+</html>
